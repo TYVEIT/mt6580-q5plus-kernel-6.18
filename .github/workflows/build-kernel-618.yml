@@ -3,7 +3,7 @@ name: Build MT6580 6.18 kernel (Q5 Plus 2)
 on:
   workflow_dispatch:
   push:
-    branches: [ kernel-6.18 ]
+    branches: [ main ]
     paths:
       - '.github/workflows/build-kernel-618.yml'
       - '.github/boot/**'
