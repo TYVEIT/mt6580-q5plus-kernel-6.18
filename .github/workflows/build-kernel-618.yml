@@ -2,6 +2,15 @@ name: Build MT6580 6.18 kernel (Q5 Plus 2)
 
 on:
   workflow_dispatch:
+    inputs:
+      smp:
+        description: 'CPU mode: single-core (stable) or quad-core (experimental)'
+        required: false
+        default: 'single'
+        type: choice
+        options:
+          - single
+          - quad
   push:
     branches: [ main ]
     paths:
@@ -29,6 +38,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Resolve CPU mode
+        id: mode
+        run: |
+          # push events have no inputs -> default single-core (stable)
+          mode="${{ inputs.smp || 'single' }}"
+          if [ -z "$mode" ]; then mode="single"; fi
+          case "$mode" in
+            single) smp=n; tag=single ;;
+            quad)   smp=y; tag=quad ;;
+            *) echo "invalid smp input: $mode"; exit 1 ;;
+          esac
+          echo "smp=$smp"   >> "$GITHUB_OUTPUT"
+          echo "tag=$tag"   >> "$GITHUB_OUTPUT"
+          echo "CPU mode: $mode (smp=$smp, tag=$tag)"
+
       - name: Install toolchain and build deps
         run: |
           sudo apt-get update
@@ -41,6 +65,18 @@ jobs:
       - name: Configure (q5plus2_defconfig)
         run: |
           make ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- q5plus2_defconfig
+
+      - name: Enable quad-core SMP (optional)
+        if: steps.mode.outputs.smp == 'y'
+        run: |
+          # Minimal SMP fragment: only CONFIG_SMP/NR_CPUS=4/SMP_ON_UP/SCHED_MC.
+          # Deliberately do NOT merge wt6580_android17.config (AIC_A1260 audio,
+          # SELinux, dm-verity) -- that would clobber this board's lkfb setup.
+          ARCH=arm scripts/kconfig/merge_config.sh -m .config \
+            arch/arm/configs/q5plus2_smp.config
+          make ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- olddefconfig
+          echo "=== active CPU config ==="
+          grep -E '^CONFIG_(SMP|NR_CPUS|SMP_ON_UP|SCHED_MC)=' .config
 
       - name: Build zImage + DTBs
         env:
@@ -64,15 +100,15 @@ jobs:
             --stock  .github/boot/BOOT.img \
             --kernel zImage-dtb \
             --ramdisk .github/boot/ramdisk.gz \
-            --output boot_618.img
-          ls -lh boot_618.img
-          file boot_618.img
+            --output boot_618_${{ steps.mode.outputs.tag }}.img
+          ls -lh boot_618_${{ steps.mode.outputs.tag }}.img
+          file boot_618_${{ steps.mode.outputs.tag }}.img
 
       - name: Upload zImage-dtb
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: zImage-dtb-618-${{ github.sha }}
+          name: zImage-dtb-618-${{ steps.mode.outputs.tag }}-${{ github.sha }}
           path: zImage-dtb
           if-no-files-found: error
 
@@ -80,15 +116,15 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: boot-img-618-${{ github.sha }}
-          path: boot_618.img
+          name: boot-img-618-${{ steps.mode.outputs.tag }}-${{ github.sha }}
+          path: boot_618_${{ steps.mode.outputs.tag }}.img
           if-no-files-found: error
 
       - name: Upload board DTB
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: dtb-618-${{ github.sha }}
+          name: dtb-618-${{ steps.mode.outputs.tag }}-${{ github.sha }}
           path: arch/arm/boot/dts/mediatek/mt6580-q5plus2.dtb
           if-no-files-found: error
 
@@ -96,6 +132,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log-618-${{ github.sha }}
+          name: build-log-618-${{ steps.mode.outputs.tag }}-${{ github.sha }}
           path: build.log
           if-no-files-found: ignore
