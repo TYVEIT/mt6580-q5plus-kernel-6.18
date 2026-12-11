@@ -702,6 +702,16 @@ config AIC_A1260_IR
 	  including the original bounded ARM32 remote_ctrl_dev interface.
 	  Pulse encoding and Android ConsumerIr integration live in userspace.
 
+config CACHE_LOGDUMP_618
+	bool "Dump kernel log (ramoops) into CACHE partition"
+	depends on PSTORE_RAM && BLK_DEV
+	default n
+	help
+	  Periodically snapshot the ramoops console buffer in DRAM and raw-write
+	  it into the CACHE partition at offset 1 MiB, locating the partition via
+	  GPT.  Lets dmesg be recovered with the MTK flash tool after a boot hang
+	  when userspace/recovery is unavailable.
+
 source "drivers/misc/c2port/Kconfig"
 source "drivers/misc/eeprom/Kconfig"
 source "drivers/misc/cb710/Kconfig"

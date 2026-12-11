@@ -81,3 +81,4 @@ obj-$(CONFIG_PKVM_IOMMU_TEMPLATE)  += pkvm-iommu-temp/
 obj-$(CONFIG_MTK_HYBRID_VCODEC)	+= mt6580-vcodec.o
 obj-$(CONFIG_MT6580_CONSYS)	+= mediatek/mt6580-connectivity/
 obj-$(CONFIG_AIC_A1260_IR)	+= a1260-ir.o
+obj-$(CONFIG_CACHE_LOGDUMP_618)	+= cache_logdump_618.o
