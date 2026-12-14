@@ -27,6 +27,15 @@
 	chosen {
 		stdout-path = "serial0:921600n8";
 		bootargs = "earlycon console=ttyS0,921600n8 rdinit=/init loglevel=8 ignore_loglevel clk_ignore_unused pd_ignore_unused";
+		/*
+		 * LK loads the boot.img ramdisk at 0x84000000.  This kernel boots
+		 * via the appended DTB, so initrd_start comes from these chosen
+		 * properties (not ATAG_INITRD2).  Without them initrd_start=0 ->
+		 * no rootfs -> no /init -> hang at logo.  ramdisk_addr from the
+		 * stock boot.img header is 0x84000000, size 0x400000 (4 MiB).
+		 */
+		linux,initrd-start = <0x84000000>;
+		linux,initrd-end = <0x84400000>;
 	};
 
 	/* Conservative board limits while higher CPU OPPs are being qualified. */
